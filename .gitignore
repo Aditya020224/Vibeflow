@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+spotify_songs.csv
+analytics.json
+artifacts/semantic.faiss
