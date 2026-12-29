@@ -801,16 +801,20 @@
         var adDiv = document.createElement('div');
         adDiv.className = 'sponsored-card';
         adDiv.id = 'ad-slot-native';
-        adDiv.innerHTML = '<div class="sp-tag">Sponsored</div><div id="container-20dc0e9332881bec692d7493f288b919"></div>';
+        adDiv.style.display = 'flex';
+        adDiv.style.flexDirection = 'column';
+        adDiv.style.alignItems = 'center';
+        adDiv.innerHTML = '<div class="sp-tag" style="margin-bottom:6px;">Sponsored</div><div id="banner-728-slot" style="max-width:100%;overflow-x:auto;"></div>';
         grid.appendChild(adDiv);
-        if (!document.getElementById('adsterra-native-js')) {
-          var s = document.createElement('script');
-          s.id = 'adsterra-native-js';
-          s.async = true;
-          s.setAttribute('data-cfasync', 'false');
-          s.src = 'https://bauval.org/21/20dc0e9332881bec692d7493f288b919';
-          document.body.appendChild(s);
-        }
+
+        var slot = document.getElementById('banner-728-slot');
+        var cfg = document.createElement('script');
+        cfg.text = "atOptions = { 'key' : '9a3b0db8e35935c91954daab6a8d4c1a', 'format' : 'iframe', 'height' : 90, 'width' : 728, 'params' : {} };";
+        var invoke = document.createElement('script');
+        invoke.setAttribute('data-cfasync', 'false');
+        invoke.src = 'https://bauval.org/22/9a3b0db8e35935c91954daab6a8d4c1a';
+        slot.appendChild(cfg);
+        slot.appendChild(invoke);
       }
     }
 
