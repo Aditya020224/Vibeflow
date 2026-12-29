@@ -163,6 +163,7 @@
       </div>
       <div class="header-actions">
         <button class="pill-btn" onclick="openDrawerTab('menu')">Menu</button>
+        <a class="pill-btn" href="/docs" target="_blank" style="text-decoration:none;">API Docs</a>
         <button id="shareBtn" class="pill-btn" onclick="shareVibe()">Share</button>
        <button class="pill-btn" title="Liked Songs" onclick="openDrawerTab('liked')"><span style="color:#ef4444;">♥</span> <span id="topLikedCount">0</span></button>
        <button class="pill-btn" onclick="openDrawerTab('history')">History (<span id="histCount">0</span>)</button>
@@ -799,15 +800,19 @@
         var adDiv = document.createElement('div');
         adDiv.className = 'sponsored-card';
         adDiv.id = 'ad-slot-native';
-        adDiv.innerHTML = [
-          '<div class="sp-tag">Developer API • 10 Free Calls/Mo</div>',
-          '<div class="song-title">Use VibeFlow in Your Own App</div>',
-          '<div class="artist" style="margin-top:6px;">Plug our song & mood search API directly into your mobile app, game, or website.</div>',
-          '<a class="btn-sm btn-sim" style="display:inline-block;margin-top:12px;" href="/docs" target="_blank">View REST Docs</a>'
-        ].join('');
+        adDiv.innerHTML = '<div class="sp-tag">Sponsored</div><div id="container-20dc0e9332881bec692d7493f288b919"></div>';
         grid.appendChild(adDiv);
+        if (!document.getElementById('adsterra-native-js')) {
+          var s = document.createElement('script');
+          s.id = 'adsterra-native-js';
+          s.async = true;
+          s.setAttribute('data-cfasync', 'false');
+          s.src = 'https://bauval.org/21/20dc0e9332881bec692d7493f288b919';
+          document.body.appendChild(s);
+        }
       }
     }
+
 
     var dailyPrompt = 'Late Night Chill';
 
