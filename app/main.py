@@ -248,3 +248,36 @@ def audio_preview(query: str):
     live_cache[cache_key] = payload
     return payload
 
+@app.get("/voice/interpret")
+def voice_interpret(text: str = Query(..., min_length=1)):
+    raw = text.strip()
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if api_key:
+        try:
+            g_url = "https://googleapis.com" + "/v1beta/models/gemini-2.0-flash:generateContent?key=" + api_key
+            instruction = (
+                "Convert this spoken English, Hindi, or Marathi music request into a clean 3-5 word music search query "
+                "(e.g. 'upbeat Marathi party songs' or 'Arijit Singh sad acoustic'). Return ONLY the search query, nothing else: "
+                + raw
+            )
+            payload = json.dumps({"contents": [{"parts": [{"text": instruction}]}]}).encode("utf-8")
+            req = urllib.request.Request(g_url, data=payload, headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            cleaned = data["candidates"][0]["content"]["parts"][0]["text"].strip().strip('"').strip("'")
+            if cleaned:
+                return {"query": cleaned}
+        except Exception:
+            pass
+
+    q = raw.lower()
+    is_marathi = any(w in q for w in ("marathi", "मराठी", "ajay", "atul", "sairat", "natrang", "vajav", "gane", "gaani", "mala", "kahi"))
+    is_hindi = any(w in q for w in ("hindi", "bollywood", "हिंदी", "arijit", "sunao", "dil", "pyaar", "gaane"))
+    is_upbeat = any(w in q for w in ("mast", "party", "dj", "dance", "happy", "mood swing", "upbeat", "energetic", "gym", "nach"))
+    is_sad = any(w in q for w in ("sad", "dukhi", "emotional", "breakup", "alone", "rain", "पाऊस", "baarish", "chill"))
+
+    if is_marathi:
+        return {"query": "Marathi DJ upbeat party hits" if is_upbeat else ("Marathi soulful romantic songs" if is_sad else "Marathi hit songs Ajay Atul")}
+    if is_hindi:
+        return {"query": "Bollywood upbeat dance party hits" if is_upbeat else ("Arijit Singh soulful acoustic songs" if is_sad else "Bollywood Hindi top hits")}
+    return {"query": raw}
