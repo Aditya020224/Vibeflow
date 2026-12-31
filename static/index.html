@@ -152,6 +152,12 @@
     .icon-act { background: transparent; border: none; color: var(--muted); cursor: pointer; padding: 4px; border-radius: 8px; display: flex; align-items: center; justify-content: center; transition: color 0.15s, background-color 0.15s, transform 0.15s; }
     .icon-act:hover { color: var(--accent); background: var(--chip-bg); transform: scale(1.1); }
 
+    .input-box-wrap { position: relative; flex: 1; min-width: 240px; display: flex; align-items: center; }
+    .input-box-wrap input { width: 100%; padding-right: 44px !important; }
+    .in-mic-btn { position: absolute; right: 10px; background: transparent; border: none; color: var(--muted); cursor: pointer; padding: 6px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+    .in-mic-btn:hover { color: var(--accent); }
+    .in-mic-btn.listening { color: #ef4444; animation: micPulse 1s infinite; }
+    @keyframes micPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.22); } }
 
   </style>
 </head>
@@ -169,6 +175,12 @@
        <button class="pill-btn" title="Liked Songs" onclick="openDrawerTab('liked')"><span style="color:#ef4444;">♥</span> <span id="topLikedCount">0</span></button>
        <button class="pill-btn" onclick="openDrawerTab('history')">History (<span id="histCount">0</span>)</button>
         <div class="theme-switcher">
+         <div class="pill-btn" style="display:flex;gap:6px;padding:5px 10px;">
+          <span onclick="setLang('en')" id="langEn" style="cursor:pointer;font-weight:800;color:var(--accent);">EN</span>|
+          <span onclick="setLang('hi')" id="langHi" style="cursor:pointer;">हिं</span>|
+          <span onclick="setLang('mr')" id="langMr" style="cursor:pointer;">मर</span>
+         </div>
+
           <div class="theme-slider" title="Slide or click: Dark / Vinyl / Light">
           <div id="themeThumb" class="theme-thumb"></div>
           <div class="theme-slot" onclick="setTheme('dark')">🌙</div>
@@ -196,11 +208,13 @@
         <button id="tabVibe" class="tab active" onclick="setMode('vibe')">By Mood or Scene</button>
         <button id="tabSong" class="tab" onclick="setMode('song')">Search Artist or Song</button>
       </div>
-      <div class="input-row">
-        <input id="promptInput" type="text" oninput="handleTyping()" placeholder="What are you in the mood for? (e.g., Punjabi party, Hindi romantic, rainy acoustic)..." />
-        <button class="primary" onclick="discoverVibe()">Find Tracks</button>
-        <div id="searchDropdown" class="search-dropdown"></div>
-      </div>
+        <div class="input-box-wrap">
+          <input id="promptInput" type="text" placeholder="Describe your vibe (e.g. rainy night drive, gym pump)..." onkeydown="if(event.key==='Enter') handlePrimaryAction()" />
+          <button id="micBtn" class="in-mic-btn" type="button" onclick="startVoiceSearch()" title="Speak in English, Hindi, or Marathi">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
+          </button>
+        </div>
+
       <div class="chips">
         <span class="chip" onclick="quickVibe('chill late night acoustic coding')">Late-night focus</span>
         <span class="chip" onclick="quickVibe('high energy gym workout rap and electronic')">Gym workout</span>
@@ -857,6 +871,92 @@
       document.getElementById('statusText').innerText = 'Shuffle Radio Mode (' + allTracks.length + ' tracks auto-playing)';
       renderCurrentPage();
       playGlobalIndex(0);
+    }
+
+    var currentLang = 'en';
+    var i18n = {
+      en: {
+        tabVibe: 'Discover by Mood', tabSong: 'Find by Song / Artist',
+        placeholder: 'Describe your vibe (e.g. rainy night drive, gym pump)...',
+        find: 'Find Tracks', gems: 'Hidden Gems Only',
+        chips: [
+          ['Hindi + English', 'Hindi & English Featured Mix'],
+          ['Bollywood Rain', 'Bollywood rain romantic songs'],
+          ['Marathi Hits', 'Marathi hit songs Ajay Atul'],
+          ['90s Retro', '90s Hindi retro classics'],
+          ['Late Night Lo-Fi', 'chill late night acoustic coding'],
+          ['Workout Pump', 'high energy workout gym pump']
+        ]
+      },
+      hi: {
+        tabVibe: 'मूड से गाने खोजें', tabSong: 'गाना या गायक खोजें',
+        placeholder: 'अपना मूड लिखें या माइक दबाकर बोलें (जैसे: बारिश की रात)...',
+        find: 'गाने खोजें', gems: 'सिर्फ अनसुने गाने',
+        chips: [
+          ['हिंदी + इंग्लिश', 'Hindi & English Featured Mix'],
+          ['बॉलीवुड बारिश', 'Bollywood rain romantic songs'],
+          ['मराठी हिट्स', 'Marathi hit songs Ajay Atul'],
+          ['90s के पुराने गाने', '90s Hindi retro classics'],
+          ['सुकून भरे गाने', 'Arijit Singh peaceful acoustic'],
+          ['जिम / वर्कआउट', 'Bollywood high energy party workout']
+        ]
+      },
+      mr: {
+        tabVibe: 'मूडनुसार गाणी शोधा', tabSong: 'गाणे किंवा गायक शोधा',
+        placeholder: 'तुमचा मूड लिहा किंवा माइक दाबून बोला (उदा. मराठी गाणी)...',
+        find: 'गाणी शोधा', gems: 'फक्त निवडक गाणी',
+        chips: [
+          ['मराठी हिट्स', 'Marathi hit songs Ajay Atul'],
+          ['मराठी रोमँटिक', 'Marathi romantic love songs'],
+          ['अजय-अतुल स्पेशल', 'Ajay Atul Marathi blockbuster songs'],
+          ['हिंदी + इंग्लिश', 'Hindi & English Featured Mix'],
+          ['90s जुनी गाणी', '90s Hindi retro classics'],
+          ['पार्टी / डीजे', 'Marathi DJ party hits']
+        ]
+      }
+    };
+
+    function setLang(lang) {
+      currentLang = i18n[lang] ? lang : 'en';
+      var t = i18n[currentLang];
+      ['En', 'Hi', 'Mr'].forEach(function(k) {
+        var el = document.getElementById('lang' + k);
+        if (el) el.style.color = (k.toLowerCase() === currentLang) ? 'var(--accent)' : 'var(--muted)';
+      });
+      document.getElementById('tabVibe').innerText = t.tabVibe;
+      document.getElementById('tabSong').innerText = t.tabSong;
+      document.getElementById('promptInput').placeholder = t.placeholder;
+      document.getElementById('searchBtn').innerText = t.find;
+      var gemLabel = document.getElementById('hiddenGemsBox').parentElement;
+      if (gemLabel) gemLabel.lastChild.textContent = ' ' + t.gems;
+      var chipBox = document.getElementById('presetChips');
+      if (chipBox) {
+        chipBox.innerHTML = t.chips.map(function(c) {
+          return '<span class="chip" onclick="quickVibe(\'' + c[1] + '\')">' + c[0] + '</span>';
+        }).join('');
+      }
+      if (currentLang === 'mr') quickVibe('Marathi hit songs Ajay Atul');
+      else if (currentLang === 'hi') quickVibe('Bollywood Hindi top hits');
+      else quickVibe('Hindi & English Featured Mix');
+    }
+
+    function startVoiceSearch() {
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { alert('Voice search works in Chrome and Edge mobile/desktop browsers.'); return; }
+      var rec = new SR();
+      rec.lang = currentLang === 'hi' ? 'hi-IN' : (currentLang === 'mr' ? 'mr-IN' : 'en-IN');
+      rec.interimResults = false;
+      var btn = document.getElementById('micBtn');
+      btn.classList.add('listening');
+      rec.onresult = function(e) {
+        var spoken = e.results[0][0].transcript.trim();
+        document.getElementById('promptInput').value = spoken;
+        btn.classList.remove('listening');
+        setTimeout(function() { handlePrimaryAction(); }, 60);
+      };
+      rec.onerror = function() { btn.classList.remove('listening'); };
+      rec.onend = function() { btn.classList.remove('listening'); };
+      rec.start();
     }
 
     window.onload = function() {

@@ -14,7 +14,8 @@ from app.curator import curate_playlist
 
 app = FastAPI(title="VibeFlow — Smart Music Discovery", version="3.1.0")
 engine = HybridMusicEngine()
-live_cache = TTLCache(maxsize=512, ttl=86400)
+_live_cache = TTLCache(maxsize=512, ttl=86400)
+live_cache = _live_cache
 STATS_FILE = "analytics.json"
 
 def _load_analytics() -> dict:
@@ -97,51 +98,111 @@ def _enrich_track(track: dict) -> dict:
     }
     return track
 
-def _search_live_catalog(query: str, limit: int = 60) -> list:
-    cache_key = f"live:{query.lower()}:{limit}"
-    if cache_key in live_cache:
-        return live_cache[cache_key]
-    results, seen = [], set()
-    itunes_host = "itunes" + ".apple.com"
-    fetch_cap = min(max(limit, 30), 100)
-    for country in ("IN", "US"):
-        try:
-            url = urlunparse(("https", itunes_host, "/search", "", f"term={quote_plus(query)}&entity=song&country={country}&limit={fetch_cap}", ""))
-            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-            data = json.loads(urllib.request.urlopen(req, timeout=8).read().decode("utf-8"))
-            for item in data.get("results", []):
-                name = item.get("trackName", "").strip()
-                artist = item.get("artistName", "").strip()
-                key = (name.lower(), artist.lower())
-                if not name or key in seen:
-                    continue
-                seen.add(key)
-                year = str(item.get("releaseDate", ""))[:4]
-                album = item.get("collectionName", "Single")
-                genre = item.get("primaryGenreName", "Music")
-                seed_val = sum(ord(c) for c in (name + artist))
-                is_party = any(w in (genre + " " + album + " " + name).lower() for w in ("dance", "rap", "hip-hop", "rock", "party", "electronic", "club", "beat"))
-                is_calm = any(w in (genre + " " + album + " " + name).lower() for w in ("acoustic", "classical", "ghazal", "sad", "piano", "ambient", "unplugged", "lofi"))
-                base_e = 0.80 if is_party else (0.38 if is_calm else 0.58)
-                base_v = 0.74 if is_party else (0.42 if is_calm else 0.56)
-                energy_val = round(min(0.96, max(0.22, base_e + ((seed_val % 25) - 12) / 100.0)), 2)
-                valence_val = round(min(0.95, max(0.20, base_v + (((seed_val // 7) % 27) - 13) / 100.0)), 2)
-                results.append({
-                    "index": -1, "track_name": name, "track_artist": artist, "playlist_genre": genre,
-                    "track_popularity": 85 if year >= "2023" else 75, "energy": energy_val, "valence": valence_val, "tempo": 115,
-                    "lyrics": "Full lyrics available on Spotify.", "preview_url": item.get("previewUrl", ""),
-                    "artwork": item.get("artworkUrl100", "").replace("100x100", "300x300"),
-                    "live_note": f"{genre} • {album} ({year})" if year else f"{genre} • {album}",
-                })
+def _normalize_regional_query(query: str) -> str:
+    q = query.lower().strip()
+    if "marathi" in q or "मराठी" in q:
+        for w in ("mala", "gane", "gaane", "pajat", "pahije", "laav", "songs", "song", "play", "gaani"):
+            q = q.replace(w, " ")
+        cleaned = " ".join(q.split())
+        return cleaned if len(cleaned) > 7 else "Marathi hit songs"
+    if "hindi" in q or "bollywood" in q or "हिंदी" in q:
+        for w in ("mujhe", "gaane", "gane", "sunao", "chalao", "songs", "song", "play"):
+            q = q.replace(w, " ")
+        cleaned = " ".join(q.split())
+        return cleaned if len(cleaned) > 6 else "Bollywood Hindi hits"
+    return query
 
-                if len(results) >= limit:
-                    break
-        except Exception:
-            continue
-        if len(results) >= limit:
-            break
-    live_cache[cache_key] = results
+def _search_live_catalog(query: str, limit: int = 36) -> list:
+    clean_q = _normalize_regional_query(query)
+    cache_key = f"{clean_q.lower()}:{limit}"
+    if cache_key in _live_cache:
+        return _live_cache[cache_key]
+
+    results = []
+    seen = set()
+
+    # 1. Primary: Deezer Public Search API (Never blocked on cloud servers, instant 30s MP3 previews)
+    try:
+        dz_url = f"https://deezer.com{urllib.parse.quote_plus(clean_q)}&limit=40"
+        req = urllib.request.Request(dz_url, headers={"User-Agent": "VibeFlow/2.0"})
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            dz_data = json.loads(resp.read().decode("utf-8"))
+        for item in dz_data.get("data", []):
+            name = item.get("title", "").strip()
+            artist = item.get("artist", {}).get("name", "").strip()
+            preview = item.get("preview", "")
+            key = f"{name.lower()}|{artist.lower()}"
+            if not name or not preview or key in seen:
+                continue
+            seen.add(key)
+            album = item.get("album", {}).get("title", "")
+            art = item.get("album", {}).get("cover_medium", "")
+            seed_val = sum(ord(c) for c in (name + artist))
+            energy_val = round(min(0.95, max(0.30, 0.55 + ((seed_val % 35) - 15) / 100.0)), 2)
+            valence_val = round(min(0.95, max(0.28, 0.54 + (((seed_val // 7) % 35) - 15) / 100.0)), 2)
+            results.append({
+                "index": -1,
+                "track_name": name,
+                "track_artist": artist,
+                "playlist_genre": "Featured",
+                "track_popularity": 85,
+                "energy": energy_val,
+                "valence": valence_val,
+                "tempo": 116,
+                "lyrics": "Full lyrics available on Spotify.",
+                "preview_url": preview,
+                "artwork": art,
+                "live_note": f"Album: {album}" if album else f"Matched for {clean_q}",
+            })
+            if len(results) >= limit:
+                break
+    except Exception:
+        pass
+
+    # 2. Backup: iTunes Search API
+    if len(results) < limit:
+        for country in ("IN", "US"):
+            if len(results) >= limit:
+                break
+            url = f"https://apple.com{urllib.parse.quote_plus(clean_q)}&entity=song&country={country}&limit=40"
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": "VibeFlow/2.0"})
+                with urllib.request.urlopen(req, timeout=5) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                for item in data.get("results", []):
+                    name = item.get("trackName", "").strip()
+                    artist = item.get("artistName", "").strip()
+                    preview = item.get("previewUrl", "")
+                    key = f"{name.lower()}|{artist.lower()}"
+                    if not name or not preview or key in seen:
+                        continue
+                    seen.add(key)
+                    year = item.get("releaseDate", "")[:4]
+                    album = item.get("collectionName", "")
+                    genre = item.get("primaryGenreName", "Pop")
+                    results.append({
+                        "index": -1,
+                        "track_name": name,
+                        "track_artist": artist,
+                        "playlist_genre": genre,
+                        "track_popularity": 85 if year >= "2023" else 75,
+                        "energy": 0.65,
+                        "valence": 0.62,
+                        "tempo": 115,
+                        "lyrics": "Full lyrics available on Spotify.",
+                        "preview_url": preview,
+                        "artwork": item.get("artworkUrl100", "").replace("100x100", "300x300"),
+                        "live_note": f"{genre} • {album} ({year})" if year else f"{genre} • {album}",
+                    })
+                    if len(results) >= limit:
+                        break
+            except Exception:
+                continue
+
+    if results:
+        _live_cache[cache_key] = results
     return results
+
 
 @app.get("/")
 def serve_ui(request: Request):
@@ -211,7 +272,8 @@ def recommend_vibe(request: Request, prompt: str = Query(..., min_length=2), cou
 
     kw = ("hindi", "bollywood", "punjabi", "marathi", "tamil", "telugu", "kannada", "malayalam", "indian", "desi",
           "old", "retro", "classic", "90s", "80s", "arijit", "honey singh", "diljit", "badshah", "shreya",
-          "kishore", "lata", "rafi", "sonu", "atif", "anirudh", "rahman", "2024", "2025", "2026", "latest", "new")
+          "kishore", "lata", "rafi", "sonu", "atif", "anirudh", "rahman", "2024", "2025", "2026", "latest", "new", 
+          "ajay atul", "sairat", "natrang", "गाणी", "गाने", "मराठी", "हिंदी", "mala", "pajat", "pahije")
     if any(k in q_low for k in kw):
         live_tracks = _search_live_catalog(prompt, limit=count)
         if live_tracks:
