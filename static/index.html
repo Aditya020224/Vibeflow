@@ -152,6 +152,13 @@
     .icon-act { background: transparent; border: none; color: var(--muted); cursor: pointer; padding: 4px; border-radius: 8px; display: flex; align-items: center; justify-content: center; transition: color 0.15s, background-color 0.15s, transform 0.15s; }
     .icon-act:hover { color: var(--accent); background: var(--chip-bg); transform: scale(1.1); }
 
+    .mic-wrap { position: relative; flex: 1; display: flex; align-items: center; }
+    .mic-wrap input { width: 100%; padding-right: 42px !important; }
+    .mic-icon-btn { position: absolute; right: 10px; background: transparent; border: none; color: var(--muted); cursor: pointer; padding: 6px; border-radius: 50%; display: flex; align-items: center; }
+    .mic-icon-btn:hover { color: var(--accent); }
+    .mic-icon-btn.rec { color: #ef4444; animation: pulseMic 0.9s infinite; }
+    @keyframes pulseMic { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.25); } }
+
 
   </style>
 </head>
@@ -192,23 +199,25 @@
         </div>
       </div>
 
-      <div class="tabs">
-        <button id="tabVibe" class="tab active" onclick="setMode('vibe')">By Mood or Scene</button>
-        <button id="tabSong" class="tab" onclick="setMode('song')">Search Artist or Song</button>
-      </div>
       <div class="input-row">
-        <input id="promptInput" type="text" oninput="handleTyping()" placeholder="What are you in the mood for? (e.g., Punjabi party, Hindi romantic, rainy acoustic)..." />
+        <div class="mic-wrap">
+          <input id="promptInput" type="text" oninput="handleTyping()" placeholder="What are you in the mood for? (e.g., Marathi hits, Punjabi party, Hindi romantic)..." />
+          <button id="micBtn" class="mic-icon-btn" type="button" onclick="voiceSpeak()" title="Speak in English, Hindi, or Marathi">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
+          </button>
+        </div>
         <button class="primary" onclick="discoverVibe()">Find Tracks</button>
         <div id="searchDropdown" class="search-dropdown"></div>
       </div>
       <div class="chips">
+        <span class="chip" onclick="quickVibe('Marathi hit songs Ajay Atul')">Marathi Hits</span>
+        <span class="chip" onclick="quickVibe('Bollywood Hindi top hits')">Hindi Hits</span>
         <span class="chip" onclick="quickVibe('chill late night acoustic coding')">Late-night focus</span>
         <span class="chip" onclick="quickVibe('high energy gym workout rap and electronic')">Gym workout</span>
         <span class="chip" onclick="quickVibe('happy upbeat summer roadtrip pop')">Roadtrip pop</span>
         <span class="chip" onclick="quickVibe('emotional rainy evening indie piano')">Rainy evening</span>
         <label class="toggle"><input type="checkbox" id="hiddenGems" /> Hidden Gems Only</label>
       </div>
-    </div>
 
     <div id="playerBar" class="player-bar">
       <div class="player-row">
@@ -868,6 +877,29 @@
       var sharedVibe = params.get('vibe');
       quickVibe(sharedVibe || 'Hindi-English Featured Mix');
     };
+
+
+    function voiceSpeak() {
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { alert('Voice search works in Chrome and Edge browsers.'); return; }
+      var rec = new SR();
+      rec.lang = 'en-IN';
+      var btn = document.getElementById('micBtn');
+      var inp = document.getElementById('promptInput');
+      var oldPh = inp.placeholder;
+      inp.placeholder = 'Listening... Speak now (Hindi / Marathi / English)';
+      btn.classList.add('rec');
+      rec.onresult = function(e) {
+        inp.value = e.results[0][0].transcript;
+        btn.classList.remove('rec');
+        inp.placeholder = oldPh;
+        if (typeof searchMode !== 'undefined' && searchMode === 'song') handleTyping();
+        else discoverVibe();
+      };
+      rec.onerror = function() { btn.classList.remove('rec'); inp.placeholder = oldPh; };
+      rec.onend = function() { btn.classList.remove('rec'); inp.placeholder = oldPh; };
+      rec.start();
+    }
 
   </script>
 </body>
