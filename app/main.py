@@ -194,7 +194,7 @@ def search_songs(request: Request, q: str = Query(..., min_length=2), limit: int
     return {"results": [_enrich_track(t) for t in combined[:limit]]}
 
 @app.get("/recommend/vibe")
-def recommend_vibe(request: Request, prompt: str = Query(..., min_length=2), count: int = Query(36, ge=1, le=100), hidden_gems: bool = Query(False)):
+def recommend_vibe(request: Request, prompt: str = Query(..., min_length=2), count: int = Query(36, ge=1, le=100), hidden_gems: bool = Query(False), direct: bool = Query(False)):
     ANALYTICS["top_vibes"][prompt.lower()] += 1
     _log_event("vibe", prompt, request)
     q_low = prompt.lower()
@@ -212,17 +212,11 @@ def recommend_vibe(request: Request, prompt: str = Query(..., min_length=2), cou
     kw = ("hindi", "bollywood", "punjabi", "marathi", "tamil", "telugu", "kannada", "malayalam", "indian", "desi",
           "old", "retro", "classic", "90s", "80s", "arijit", "honey singh", "diljit", "badshah", "shreya",
           "kishore", "lata", "rafi", "sonu", "atif", "anirudh", "rahman", "2024", "2025", "2026", "latest", "new",
-          "dolby", "zingaat", "dj", "wajav", "vajav", "baja", "sunao")
-    if any(k in q_low for k in kw):
+          "ajay atul", "sairat", "natrang", "dolby", "zingaat", "dj", "wajav", "vajav", "baja", "sunao")
+    if direct or any(k in q_low for k in kw):
         live_tracks = _search_live_catalog(prompt, limit=count)
         if live_tracks:
             return {"query": prompt, "results": [_enrich_track(t) for t in live_tracks]}
-
-        mood_words = ("mood", "vibe", "workout", "gym", "coding", "focus", "study", "roadtrip", "sleep", "chill", "energetic", "happy", "sad", "party", "relax")
-    if not any(m in q_low for m in mood_words):
-        live_direct = _search_live_catalog(prompt, limit=count)
-        if live_direct:
-            return {"query": prompt, "results": [_enrich_track(t) for t in live_direct]}
 
     tracks = engine.recommend_by_vibe(prompt, count=count, hidden_gems=hidden_gems)
     tracks = curate_playlist(prompt, tracks)
@@ -270,7 +264,7 @@ def voice_interpret(text: str = Query(..., min_length=1)):
         payload = json.dumps({"contents": [{"parts": [{"text": instruction}]}]}).encode("utf-8")
         for model in ("gemini-2.5-flash", "gemini-flash-latest"):
             try:
-                g_url = "https://googleapis.com" + f"/v1beta/models/{model}:generateContent?key=" + api_key
+                g_url = f"https://googleapis.com{model}:generateContent?key={api_key}"
                 req = urllib.request.Request(g_url, data=payload, headers={"Content-Type": "application/json"})
                 with urllib.request.urlopen(req, timeout=6) as resp:
                     data = json.loads(resp.read().decode("utf-8"))

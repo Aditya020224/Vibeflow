@@ -897,23 +897,34 @@
       var wave = document.getElementById('voiceWave');
       var inp = document.getElementById('promptInput');
       btn.classList.add('rec');
+      wave.innerHTML = '<span></span><span></span><span></span>&nbsp;Listening... Speak in Marathi, Hindi, or English';
       wave.classList.add('active');
       rec.onresult = async function(e) {
         var spoken = e.results[0][0].transcript;
         inp.value = spoken;
         btn.classList.remove('rec');
-        wave.classList.remove('active');
-        document.getElementById('statusText').innerText = 'Understanding "' + spoken + '"...';
+        wave.innerHTML = '<span></span><span></span><span></span>&nbsp;Finding "' + spoken + '"...';
+        var isDirect = false;
         try {
           var r = await fetch('/voice/interpret?text=' + encodeURIComponent(spoken));
           var d = await r.json();
-          if (d.query) inp.value = d.query;
+          if (d.query) { inp.value = d.query; isDirect = true; }
         } catch (err) {}
-        if (typeof searchMode !== 'undefined' && searchMode === 'song') handleTyping();
-        else discoverVibe();
+        if (typeof searchMode !== 'undefined' && searchMode === 'song') {
+          await handleTyping();
+        } else {
+          var gems = document.getElementById('hiddenGems').checked;
+          document.getElementById('statusText').innerText = 'Finding matches for "' + inp.value + '"...';
+          var res = await fetch('/recommend/vibe?prompt=' + encodeURIComponent(inp.value) + '&count=36&hidden_gems=' + gems + '&direct=' + isDirect);
+          var data = await res.json();
+          allTracks = data.results || [];
+          currentPage = 1;
+          document.getElementById('statusText').innerText = 'Showing ' + allTracks.length + ' matches for "' + inp.value + '"';
+          renderCurrentPage();
+        }
+        wave.classList.remove('active');
       };
       rec.onerror = function() { btn.classList.remove('rec'); wave.classList.remove('active'); };
-      rec.onend = function() { btn.classList.remove('rec'); wave.classList.remove('active'); };
       rec.start();
     }
 
