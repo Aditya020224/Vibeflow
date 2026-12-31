@@ -211,7 +211,8 @@ def recommend_vibe(request: Request, prompt: str = Query(..., min_length=2), cou
 
     kw = ("hindi", "bollywood", "punjabi", "marathi", "tamil", "telugu", "kannada", "malayalam", "indian", "desi",
           "old", "retro", "classic", "90s", "80s", "arijit", "honey singh", "diljit", "badshah", "shreya",
-          "kishore", "lata", "rafi", "sonu", "atif", "anirudh", "rahman", "2024", "2025", "2026", "latest", "new")
+          "kishore", "lata", "rafi", "sonu", "atif", "anirudh", "rahman", "2024", "2025", "2026", "latest", "new",
+          "dolby", "zingaat", "dj", "wajav", "vajav", "baja", "sunao")
     if any(k in q_low for k in kw):
         live_tracks = _search_live_catalog(prompt, limit=count)
         if live_tracks:
@@ -253,31 +254,33 @@ def voice_interpret(text: str = Query(..., min_length=1)):
     raw = text.strip()
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if api_key:
-        try:
-            g_url = "https://googleapis.com" + "/v1beta/models/gemini-2.0-flash:generateContent?key=" + api_key
-            instruction = (
-                "Convert this spoken English, Hindi, or Marathi music request into a clean 3-5 word music search query "
-                "(e.g. 'upbeat Marathi party songs' or 'Arijit Singh sad acoustic'). Return ONLY the search query, nothing else: "
-                + raw
-            )
-            payload = json.dumps({"contents": [{"parts": [{"text": instruction}]}]}).encode("utf-8")
-            req = urllib.request.Request(g_url, data=payload, headers={"Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=5) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            cleaned = data["candidates"][0]["content"]["parts"][0]["text"].strip().strip('"').strip("'")
-            if cleaned:
-                return {"query": cleaned}
-        except Exception:
-            pass
+        instruction = (
+            "You are a smart Indian & global music search assistant. Convert this spoken English, Hindi, or Marathi "
+            "voice input (which may contain speech-to-text typos or song lyrics) into the exact song title + artist "
+            "OR a clean 3-5 word music search query. Example: 'Dolby wala bola Maza DJ La song' -> 'Dolby Walya Jaundya Na Ghari'. "
+            "Return ONLY the clean search query, nothing else: " + raw
+        )
+        payload = json.dumps({"contents": [{"parts": [{"text": instruction}]}]}).encode("utf-8")
+        for model in ("gemini-2.5-flash", "gemini-flash-latest"):
+            try:
+                g_url = "https://googleapis.com" + f"/v1beta/models/{model}:generateContent?key=" + api_key
+                req = urllib.request.Request(g_url, data=payload, headers={"Content-Type": "application/json"})
+                with urllib.request.urlopen(req, timeout=6) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                cleaned = data["candidates"][0]["content"]["parts"][0]["text"].strip().strip('"').strip("'")
+                if cleaned:
+                    return {"query": cleaned}
+            except Exception:
+                continue
 
     q = raw.lower()
-    is_marathi = any(w in q for w in ("marathi", "मराठी", "ajay", "atul", "sairat", "natrang", "vajav", "gane", "gaani", "mala", "kahi"))
-    is_hindi = any(w in q for w in ("hindi", "bollywood", "हिंदी", "arijit", "sunao", "dil", "pyaar", "gaane"))
+    is_hindi = any(w in q for w in ("hindi", "bollywood", "हिंदी", "arijit", "sunao", "dil", "pyaar", "gaane", "baja"))
+    is_marathi = (not is_hindi) and any(w in q for w in ("marathi", "मराठी", "ajay", "atul", "sairat", "natrang", "dolby", "zingaat", "vajav", "gaani"))
     is_upbeat = any(w in q for w in ("mast", "party", "dj", "dance", "happy", "mood swing", "upbeat", "energetic", "gym", "nach"))
     is_sad = any(w in q for w in ("sad", "dukhi", "emotional", "breakup", "alone", "rain", "पाऊस", "baarish", "chill"))
 
-    if is_marathi:
-        return {"query": "Marathi DJ upbeat party hits" if is_upbeat else ("Marathi soulful romantic songs" if is_sad else "Marathi hit songs Ajay Atul")}
     if is_hindi:
         return {"query": "Bollywood upbeat dance party hits" if is_upbeat else ("Arijit Singh soulful acoustic songs" if is_sad else "Bollywood Hindi top hits")}
+    if is_marathi:
+        return {"query": "Marathi DJ upbeat party hits" if is_upbeat else ("Marathi soulful romantic songs" if is_sad else "Marathi hit songs Ajay Atul")}
     return {"query": raw}
