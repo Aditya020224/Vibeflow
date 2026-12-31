@@ -217,6 +217,13 @@ def recommend_vibe(request: Request, prompt: str = Query(..., min_length=2), cou
         live_tracks = _search_live_catalog(prompt, limit=count)
         if live_tracks:
             return {"query": prompt, "results": [_enrich_track(t) for t in live_tracks]}
+
+        mood_words = ("mood", "vibe", "workout", "gym", "coding", "focus", "study", "roadtrip", "sleep", "chill", "energetic", "happy", "sad", "party", "relax")
+    if not any(m in q_low for m in mood_words):
+        live_direct = _search_live_catalog(prompt, limit=count)
+        if live_direct:
+            return {"query": prompt, "results": [_enrich_track(t) for t in live_direct]}
+
     tracks = engine.recommend_by_vibe(prompt, count=count, hidden_gems=hidden_gems)
     tracks = curate_playlist(prompt, tracks)
     return {"query": prompt, "results": [_enrich_track(t) for t in tracks]}
